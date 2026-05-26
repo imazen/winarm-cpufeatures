@@ -19,12 +19,10 @@ fn main() {
             println!("fast cold={:?} warm={:?}", cold, warm);
         }
         "full_no_registry" => {
-            // Measures `current_full()` without explicitly touching the
-            // runtime gate. NOTE: the gate defaults *on* when the
-            // `registry` Cargo feature is enabled, so this path still
-            // consults the registry unless an earlier call disabled it.
-            // To force a registry-off measurement, call
-            // `set_registry_enabled(false)` before the snapshot below.
+            // Force the registry runtime gate off so this measures the
+            // IPFP-only cost of `current_full()` (the gate defaults on when
+            // the `registry` Cargo feature is enabled).
+            set_registry_enabled(false);
             let t = Instant::now();
             let f = Features::current_full();
             let cold = t.elapsed();
