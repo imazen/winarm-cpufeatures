@@ -1,5 +1,7 @@
-//! Dump features using BOTH cargo `registry` feature AND runtime
-//! `set_registry_enabled(true)`. Compares fast (IPFP) vs full (IPFP+registry).
+//! Dump features and compare the fast (IPFP) vs full (IPFP+registry)
+//! paths. The full path needs the `registry` Cargo feature; its runtime
+//! gate defaults on, so the `set_registry_enabled(true)` below is
+//! explicit/defensive rather than required.
 
 use winarm_cpufeatures::{Feature, Features, set_registry_enabled};
 

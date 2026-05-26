@@ -24,7 +24,7 @@ sve-b16b16, sme, sme2, sme2p1, ...
 
 ## What this crate does
 
-- **On Windows aarch64**: detects all 73 stdarch feature names, including the 32 std flags as nightly-only, on **stable Rust** without any feature gate. Probes every `PF_ARM_*` constant in Windows SDK 26100, derives RDM via the same DP/LSE inference .NET 10 uses, and (with `--features registry`) decodes the `HKLM\…\CentralProcessor\0\CP <hex>` `ID_AA64*_EL1` snapshots Windows publishes — same undocumented-but-stable approach LLVM, pytorch/cpuinfo, and Microsoft's own ONNX Runtime use.
+- **On Windows aarch64**: detects all 73 stdarch feature names on **stable Rust** with no `#![feature(...)]` gate — including the names std only accepts on nightly. Probes every `PF_ARM_*` constant in Windows SDK 26100, derives RDM via the same DP/LSE inference .NET 10 uses, and (with `--features registry`) decodes the `HKLM\…\CentralProcessor\0\CP <hex>` `ID_AA64*_EL1` snapshots Windows publishes — same undocumented-but-stable approach LLVM, pytorch/cpuinfo, and Microsoft's own ONNX Runtime use.
 - **On non-Windows aarch64**: macros are a pure passthrough to `std::arch::is_aarch64_feature_detected!`. Std handles those targets correctly already; we add nothing. Stable feature names work; the 32 unstable names need the user's own nightly + `#![feature(stdarch_aarch64_feature_detection)]`, same as if you used std directly.
 - **On non-aarch64**: every documented name returns `false`. Lets cross-platform code use one spelling.
 
@@ -39,7 +39,7 @@ Documentation: [docs.rs/winarm-cpufeatures](https://docs.rs/winarm-cpufeatures).
 
 ## Drop-in for std
 
-Same name, same dashed feature spelling (`sve2-aes`, `sme-fa64`, `pauth-lr`, …), same call shape:
+Same call shape, same dashed feature spelling (`sve2-aes`, `sme-fa64`, `pauth-lr`, …); the macro just carries a `_fast` suffix. Migration is one import line:
 
 ```diff
 -use std::arch::is_aarch64_feature_detected;
@@ -72,9 +72,25 @@ if f.has(Feature::Bf16) && f.has(Feature::I8mm) {
 | API | What it reads on Windows aarch64 |
 |---|---|
 | `is_aarch64_feature_detected_fast!` | IPFP-only cache. Names IPFP can't see (`paca`, `bti`, `dpb`, `flagm`, `mte`, `fhm`, `fcma`, `frintts`, `sm4`, …) silently return `false`, matching std's behavior. |
-| `Features::current_full()` | IPFP + registry cache (when `--features registry` is on). Covers the ~25 names IPFP can't reach. One snapshot, then any number of bit tests via `.has(Feature::*)`. |
+| `Features::current_full()` | IPFP + registry cache (when `--features registry` is on; its runtime gate defaults on — opt out with `set_registry_enabled(false)`). Covers the ~25 names IPFP can't reach. One snapshot, then any number of bit tests via `.has(Feature::*)`. |
 
 On non-Windows aarch64 and non-aarch64, `Features::current_full()` is identical to `Features::current()` (no registry layer).
+
+Neither `is_aarch64_feature_detected_fast!` nor `Features::current()` ever reads the registry — they are IPFP-only. `Features::current_full()` is the only registry-aware read.
+
+## Const name lookup
+
+`Feature::from_name` is a `const fn` that folds a stdarch feature name into a `Feature` discriminant at compile time. Drive a single `current_full()` snapshot lookup with no per-call string dispatch — the shape a consumer like archmage wires in behind its own string-literal API:
+
+```rust
+use winarm_cpufeatures::{Feature, Features};
+
+const SHA3: Feature = match Feature::from_name("sha3") {
+    Some(f) => f,
+    None => unreachable!(),
+};
+if Features::current_full().has(SHA3) { /* sha3 instructions */ }
+```
 
 ## Cargo features
 
@@ -91,10 +107,12 @@ Rust 1.85. Bumping MSRV is a minor-version change.
 
 ## Versioning & stability
 
-Semantic versioning. The public API is the macro, the `Features` /
-`Feature` types, and `set_registry_enabled`. Private items (`is_detected`,
-the macro arms, the `cache` module internals) are `#[doc(hidden)]` and
-may change in any release.
+Semantic versioning. The public API is the `is_aarch64_feature_detected_fast!`
+macro, the `Features` / `Feature` types (including `Features::current`,
+`Features::current_full`, `Features::has`, and the `Feature::from_name`
+const fn), and `set_registry_enabled`. Private items (`is_detected`, the
+macro arms, the `cache` module internals) are `#[doc(hidden)]` and may
+change in any release.
 
 The registry decoder reads `HKLM\HARDWARE\DESCRIPTION\System\CentralProcessor\0\CP <hex>`,
 the same undocumented-but-stable AArch64 ID-register snapshot LLVM,

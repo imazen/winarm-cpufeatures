@@ -18,14 +18,17 @@
 
 use winarm_cpufeatures::{Feature, Features, set_registry_enabled};
 
-/// Authorise the registry detection layer once per test process.
+/// Re-assert the registry runtime gate once per test process, then
+/// snapshot.
 ///
-/// Without this, the `registry` Cargo feature is compiled in but the
-/// runtime gate stays off — and `Features::current_full()` returns
-/// IPFP-only answers, causing every registry-only feature (sm4, paca,
-/// dpb*, flagm*, dit, sb, ssbs, rand, …) to read `false`. Each ignored
-/// hardware test calls this at entry. Idempotent; uses `Once` to avoid
-/// repeated cache invalidation under parallel execution.
+/// The registry runtime gate already defaults **on** when the `registry`
+/// Cargo feature is enabled, so `Features::current_full()` consults the
+/// registry decoder without any setup. This `set_registry_enabled(true)`
+/// call is therefore defensive, not load-bearing: it guards against a
+/// prior test in the same process having called `set_registry_enabled(false)`
+/// (the cache and gate are process-global). Each ignored hardware test
+/// calls this at entry. Idempotent; uses `Once` to avoid repeated cache
+/// invalidation under parallel execution.
 fn setup() -> Features {
     use std::sync::Once;
     static ONCE: Once = Once::new();

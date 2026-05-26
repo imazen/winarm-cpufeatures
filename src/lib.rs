@@ -82,6 +82,23 @@
 //! if cpu.has(Feature::Paca) && cpu.has(Feature::Pacg) { /* PAuth */ }
 //! ```
 //!
+//! Fold a string-literal feature name to a [`Feature`] at compile time
+//! with the [`Feature::from_name`] `const fn`, then drive a single
+//! [`Features::current_full`] snapshot lookup — the registry-aware path
+//! a consumer like archmage wires in behind its own string-literal API:
+//!
+//! ```
+//! use winarm_cpufeatures::{Feature, Features};
+//!
+//! const SHA3: Feature = match Feature::from_name("sha3") {
+//!     Some(f) => f,
+//!     None => unreachable!(),
+//! };
+//! let _ = Features::current_full().has(SHA3);
+//! ```
+//!
+//! [`Feature::from_name`]: crate::Feature::from_name
+//!
 //! ## Comparison to other crates
 //!
 //! - [`cpufeatures`](https://crates.io/crates/cpufeatures) (RustCrypto) is

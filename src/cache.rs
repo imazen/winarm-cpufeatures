@@ -66,11 +66,13 @@ impl Features {
     }
 
     /// Read the full detection state — same as [`Features::current`]
-    /// except on Windows ARM64 with the `registry` Cargo feature and
-    /// after [`set_registry_enabled(true)`], it also includes
-    /// registry-decoded features that IPFP can't see.
+    /// except on Windows ARM64 with the `registry` Cargo feature enabled,
+    /// where it also includes registry-decoded features that IPFP can't
+    /// see. The registry runtime gate defaults on when that Cargo feature
+    /// is enabled; opt out with [`set_registry_enabled(false)`] (sandboxed
+    /// processes, deterministic IPFP-only diagnostics).
     ///
-    /// [`set_registry_enabled(true)`]: set_registry_enabled
+    /// [`set_registry_enabled(false)`]: set_registry_enabled
     #[inline]
     pub fn current_full() -> Self {
         #[cfg(all(target_os = "windows", target_arch = "aarch64"))]
@@ -259,9 +261,11 @@ mod windows_cache {
     static FAST_LO: AtomicU64 = AtomicU64::new(0);
     static FAST_HI: AtomicU64 = AtomicU64::new(0);
 
-    /// Full cache — IPFP plus, when both the `registry` Cargo feature is
-    /// enabled AND `set_registry_enabled(true)` has been called, registry
-    /// CP-key reads. Initialized when bit 63 of LO is set.
+    /// Full cache — IPFP plus, when the `registry` Cargo feature is
+    /// enabled and the runtime gate hasn't been turned off, registry
+    /// CP-key reads. The gate defaults on (see `REGISTRY_RUNTIME_ENABLED`),
+    /// so enabling the Cargo feature is enough. Initialized when bit 63
+    /// of LO is set.
     static FULL_LO: AtomicU64 = AtomicU64::new(0);
     static FULL_HI: AtomicU64 = AtomicU64::new(0);
 
@@ -349,9 +353,9 @@ mod windows_cache {
     fn populate_full() {
         let mut f = Features::EMPTY;
         crate::windows::fill_ipfp(&mut f);
-        // Registry layer is double-opt-in: the `registry` Cargo feature
-        // links the FFI, and `set_registry_enabled(true)` authorises it
-        // at runtime. Both must be in effect.
+        // Registry layer: the `registry` Cargo feature links the FFI, and
+        // the runtime gate (defaults on) authorises the read. Callers can
+        // turn the gate off via `set_registry_enabled(false)`.
         #[cfg(feature = "registry")]
         if REGISTRY_RUNTIME_ENABLED.load(Ordering::Acquire) {
             crate::windows::fill_registry(&mut f);
