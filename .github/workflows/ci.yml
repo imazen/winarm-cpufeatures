@@ -25,7 +25,7 @@ jobs:
         include:
           - { os: windows-11-arm,    name: Windows ARM64 }
           - { os: ubuntu-24.04-arm,  name: Linux ARM64 }
-          - { os: macos-14,          name: macOS 14 (M1) }
+          - { os: macos-15,          name: macOS 15 (ARM64) }
           - { os: macos-latest,      name: macOS latest (M1) }
 
     steps:
@@ -83,7 +83,7 @@ jobs:
         include:
           - { os: windows-11-arm,    name: Windows ARM64 }
           - { os: ubuntu-24.04-arm,  name: Linux ARM64 }
-          - { os: macos-14,          name: macOS ARM64 }
+          - { os: macos-15,          name: macOS ARM64 }
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -206,7 +206,7 @@ jobs:
           - { os: windows-latest,    name: Windows x64 }
           - { os: macos-26-intel,    name: macOS Intel }
           - { os: ubuntu-24.04-arm,  name: Linux ARM64 }
-          - { os: macos-14,          name: macOS ARM64 }
+          - { os: macos-15,          name: macOS ARM64 }
           - { os: windows-11-arm,    name: Windows ARM64 }
     steps:
       - uses: actions/checkout@v7
